@@ -1839,7 +1839,7 @@
     if(!state.firebaseConfig)return;
     try{await WalletCloud.configure(state.firebaseConfig,{
       initialRecords:toRecords,
-      status:function(s){var transition=(cloudStatus.user && cloudStatus.user.uid)!==(s.user && s.user.uid) || cloudStatus.familyId!==s.familyId || cloudStatus.ready!==s.ready || cloudStatus.error!==s.error || cloudStatus.phase!==s.phase || cloudStatus.recordCount!==s.recordCount;cloudStatus=s;SYNC.pending=!!s.pending;SYNC.lastErr=s.error;var strip=document.querySelector('.sync-strip span:last-child');if(strip)strip.textContent=syncStatusText();if(transition && currentScreen==='sync' && !syncAction)render();},
+      status:function(s){var transition=(cloudStatus.user && cloudStatus.user.uid)!==(s.user && s.user.uid) || cloudStatus.familyId!==s.familyId || cloudStatus.ready!==s.ready || cloudStatus.error!==s.error || cloudStatus.phase!==s.phase || cloudStatus.recordCount!==s.recordCount || cloudStatus.pending!==s.pending;cloudStatus=s;SYNC.pending=!!s.pending;SYNC.lastErr=s.error;var strip=document.querySelector('.sync-strip span:last-child');if(strip)strip.textContent=syncStatusText();if(transition && currentScreen==='sync' && !syncAction)render();},
       records:function(recs){
         var focused=document.activeElement && document.activeElement.id,drafts={};
         document.querySelectorAll('#main input[id], #main textarea[id]').forEach(function(el){if(el.type!=='file' && el.value)drafts[el.id]=el.value;});
