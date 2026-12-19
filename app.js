@@ -1729,13 +1729,17 @@
       (md.allocationMoves || []).forEach(function(x){rec(x.id,"allocmove",m,x.updatedAt,false,x);});
       rec("alloc:" + m, "alloc", m, md.allocUpdatedAt || 0, false, md.allocations || {});
     });
-    rec("categories", "categories", null, state.catUpdatedAt || 0, false, { list: state.categories });
-    rec("currency", "currency", null, state.curUpdatedAt || 0, false, { value: state.currency });
-    rec("setup", "setup", null, state.setup.updatedAt || 0, false, { users: state.setup.users, done: state.setup.done });
-    rec("visalimit", "visalimit", null, state.visaLimitUpdatedAt || 0, false, { value: state.visaLimit });
+    function recSaved(id, kind, month, updatedAt, deleted, data) {
+      if (!Number(updatedAt)) return;   // never edited here — not ours to publish
+      rec(id, kind, month, updatedAt, deleted, data);
+    }
+    recSaved("categories", "categories", null, state.catUpdatedAt || 0, false, { list: state.categories });
+    recSaved("currency", "currency", null, state.curUpdatedAt || 0, false, { value: state.currency });
+    recSaved("setup", "setup", null, state.setup.updatedAt || 0, false, { users: state.setup.users, done: state.setup.done });
+    recSaved("visalimit", "visalimit", null, state.visaLimitUpdatedAt || 0, false, { value: state.visaLimit });
     // A valid month also lets older clients safely ignore this new record kind.
     if(state.googleSheets && state.googleSheets.webhookUrl)rec("googleSheets","googleSheets",state.googleSheets.month || state.month,state.googleSheets.updatedAt || 0,false,state.googleSheets);
-    rec("visadata", "visadata", null, state.visaDataUpdatedAt || 0, false, { installments: state.visaInstallments, refunds: state.visaRefunds });
+    recSaved("visadata", "visadata", null, state.visaDataUpdatedAt || 0, false, { installments: state.visaInstallments, refunds: state.visaRefunds });
     Object.keys(state.tomb || {}).forEach(function (id) {
       var t = state.tomb[id];
       rec(id, t.kind, t.month, t.updatedAt || 0, true, null);
