@@ -77,7 +77,7 @@
       var hadData = Object.keys(s.data).some(function (m) {
         var d = s.data[m]; return d && ((d.expenses || []).length || (d.budgets || []).length);
       });
-      s.setup.users = [{ name: "Hamada", sex: "m" }, { name: "Rasha", sex: "f" }];
+      s.setup.users = [{ name: "Person 1", sex: "m" }, { name: "Person 2", sex: "f" }];
       s.setup.done = !!hadData;
     }
     if (typeof s.setup.done !== "boolean") s.setup.done = true;
@@ -689,7 +689,7 @@
   function screenBudget(main, c) {
     var md = c.md;
     var addCard = card("Add money to " + monthShort(state.month));
-    addCard.appendChild(h("p", { cls: "hint", text: "Record money actually added to this month. Then distribute it to Hamada, Rasha or Home." }));
+    addCard.appendChild(h("p", { cls: "hint", text: "Record money actually added to this month. Then distribute it to Person 1, Person 2 or Home." }));
     var f = h("form");
     f.innerHTML = '<label>Amount<input type="number" step="0.01" min="0" id="bAmount" inputmode="decimal" required></label>' +
       '<label>Source<select id="bSource"><option>Bank withdrawal</option><option>INSTAPAY</option><option>Cash in</option><option>Salary</option><option>Other</option></select></label>' +
@@ -1288,7 +1288,7 @@
     for (var i = 0; i < n; i++) (function (i) {
       var cd = card("Person " + (i + 1));
       var lab = h("label", { text: "Name" });
-      var inp = h("input", { attr: { type: "text", placeholder: i === 0 ? "e.g. Hamada" : "e.g. Rasha" } });
+      var inp = h("input", { attr: { type: "text", placeholder: i === 0 ? "First person" : "Second person" } });
       inp.value = d[i].name;
       inp.oninput = function () { d[i].name = inp.value; };
       lab.appendChild(inp);
