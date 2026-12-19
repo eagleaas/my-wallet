@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0d7c6f" />
+<title>MA7FAZTY</title>
+<link rel="stylesheet" href="styles.css" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.firebaseio.com wss://*.firebaseio.com https://script.google.com https://docs.google.com; frame-src https://*.firebaseapp.com https://*.web.app; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="MA7FAZTY" />
+<meta name="description" content="Household wallet - budget, pockets, VISA and INSTAPAY." />
+</head>
+<body>
+<div id="splash">
+  <img src="splash.jpg" alt="Wallet — Money safe" />
+</div>
+
+<div id="app">
+  <header class="appbar">
+    <div class="appbar-top">
+      <button id="menuBtn" class="icon-btn" aria-label="Menu">&#9776;</button>
+      <div class="appbar-title" id="screenTitle">Money Left</div>
+      <button id="exportBtnTop" class="icon-btn" aria-label="Export to Excel">&#8681;</button>
+    </div>
+    <div class="monthbar" id="monthBar">
+      <button id="monthPrev" aria-label="Previous month">&#10094;</button>
+      <button class="mlabel" id="monthLabel" aria-label="Pick month">—</button>
+      <button id="monthNext" aria-label="Next month">&#10095;</button>
+    </div>
+  </header>
+
+  <!-- Drawer -->
+  <div id="drawerOverlay" class="overlay hidden"></div>
+  <nav id="drawer" class="drawer hidden">
+    <div class="drawer-head">
+      <div class="dh-t">MA7FAZTY</div>
+      <div class="dh-s" id="drawerSub">Money safe</div>
+    </div>
+
+    <button id="saveExitBtn" class="drawer-item primary"><span class="di-ico">💾</span>Save &amp; sync now</button>
+
+    <div class="drawer-sec">Money</div>
+    <button data-screen="budget" class="drawer-item"><span class="di-ico">🧮</span>Add money &amp; Allocation</button>
+    <button data-screen="visaSettings" class="drawer-item"><span class="di-ico">💳</span>VISA limit &amp; installments</button>
+    <button data-screen="others" class="drawer-item"><span class="di-ico">🤝</span>Paid for others</button>
+
+    <div class="drawer-sec">Records</div>
+    <button data-screen="entries" class="drawer-item"><span class="di-ico">📋</span>All entries</button>
+    <button data-screen="categories" class="drawer-item"><span class="di-ico">🏷️</span>Manage categories</button>
+    <button id="exportXlsx" class="drawer-item"><span class="di-ico">📊</span>Export to Excel (.xlsx)</button>
+    <button id="exportPdf" class="drawer-item"><span class="di-ico">📑</span>Export to PDF</button>
+    <button id="exportCsv" class="drawer-item"><span class="di-ico">📄</span>Export to CSV</button>
+
+    <button id="exportGoogleSheets" class="drawer-item"><span class="di-ico">📗</span>Export to Google Sheets / Drive</button>
+
+    <div class="drawer-sec">Settings</div>
+    <button data-screen="setup" class="drawer-item"><span class="di-ico">👥</span>Users (1 or 2 people)</button>
+    <button data-screen="sync" class="drawer-item"><span class="di-ico">☁️</span>Firebase live sync</button>
+
+    <div class="drawer-sec">Preferences</div>
+    <label class="drawer-field">Month
+      <input type="month" id="monthPicker" />
+    </label>
+    <label class="drawer-field">Currency
+      <input type="text" id="currencyInput" maxlength="5" />
+    </label>
+    <div class="drawer-field">Colour theme
+      <div class="theme-row" id="themeRow"></div>
+    </div>
+
+    <button id="resetBtn" class="drawer-item danger"><span class="di-ico">🗑️</span>Erase all data</button>
+    <p class="drawer-note">Data is kept in this browser.<br/>Firebase connects your family wallet.</p>
+  </nav>
+
+  <main id="main"></main>
+
+  <button id="fab" class="fab" aria-label="Add expense">+</button>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+</div>
+
+<!-- ================= Expense modal ================= -->
+<div id="expenseModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-grip"></div>
+    <h3 id="expenseModalTitle">Add Expense</h3>
+    <form id="expenseForm">
+      <input type="hidden" id="exId" />
+
+      <label class="amount-input">Amount
+        <input type="number" id="exAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required />
+      </label>
+
+      <label>Payment method</label>
+      <div class="seg pm-seg" id="exMethodSeg">
+        <button type="button" data-method="Visa" aria-label="Visa">
+          <span class="pm-chip pm-chip-light">
+            <img src="pm-visa.png" alt="VISA" />
+          </span>
+        </button>
+        <button type="button" data-method="Cash" aria-label="Cash">
+          <span class="pm-chip pm-chip-light">
+            <svg viewBox="0 0 120 40" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+              <text x="60" y="33" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-size="36" font-weight="900" letter-spacing="0.5" fill="#e8201a">CASH</text>
+            </svg>
+          </span>
+        </button>
+        <button type="button" data-method="Insta" aria-label="INSTAPAY">
+          <span class="pm-chip pm-chip-light">
+            <svg viewBox="0 0 340 64" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+              <g font-family="Arial Black, Arial Narrow, Arial, sans-serif" font-weight="900" font-style="italic" font-size="52" letter-spacing="-1">
+                <text x="2" y="49" fill="#4b2478">INSTA</text>
+                <text x="224" y="49" fill="#8a5bb0">PAY</text>
+              </g>
+              <path d="M178 8 L204 32 L178 56 L192 56 L218 32 L192 8 Z" fill="#f5926e"/>
+              <path d="M196 8 L222 32 L196 56 L210 56 L236 32 L210 8 Z" fill="#ec6a2b"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+      <input type="hidden" id="exMethod" value="Visa" />
+      <p class="hint" id="exMethodHint"></p>
+
+      <div class="label-row">
+        <label>Pocket — whose budget</label>
+        <span class="payer-badge" id="exPayerInfo">Pays: <b></b></span>
+      </div>
+      <div class="seg" id="exPocketSeg"></div>
+      <input type="hidden" id="exPocket" value="" />
+      <input type="hidden" id="exPayer" value="" />
+
+      <label style="margin-top:12px">Category</label>
+      <input type="text" id="exCatSearch" placeholder="Search, or type a new category to add" autocomplete="off" />
+      <div class="chips chips-pick" id="exCategoryChips"></div>
+      <input type="hidden" id="exCategory" />
+
+      <button type="button" class="more-t" id="exMoreToggle">More options ▾ &nbsp;<span class="hint-inline">date · note · paid for someone else</span></button>
+
+      <div id="exMoreWrap" class="hidden">
+        <label>Date <span class="hint-inline">— today by default</span>
+          <input type="date" id="exDate" />
+        </label>
+        <label>Note (optional)
+          <input type="text" id="exNote" placeholder="e.g. Carrefour weekly shop" />
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="exForOther" />
+          <span>Paid for someone else — kept out of the pocket / Home budget, still counted in the VISA usage &amp; limit (or the cash total), and saved to collect later.</span>
+        </label>
+        <label id="exOtherNameWrap" class="hidden">Person's name
+          <input type="text" id="exOtherName" placeholder="Who owes you?" />
+        </label>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="exCancel" class="btn ghost">Cancel</button>
+        <button type="submit" class="btn primary" id="exSave">Save</button>
+      </div>
+      <button type="button" class="btn soft block" id="exSaveAdd">Save &amp; add another</button>
+    </form>
+  </div>
+</div>
+
+<div id="collectionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="collectionTitle">
+  <div class="modal-card">
+    <h3 id="collectionTitle">Collect payment</h3><p id="collectionDetails"></p>
+    <p>Where was the repayment received?</p>
+    <button type="button" id="collectionToMoney" class="btn primary block">Add to Add money?</button>
+    <p class="hint">Adds this repayment to Add money in the budget.</p>
+    <button type="button" id="collectionToBank" class="btn soft block">Added to the Bank?</button>
+    <p class="hint">Marks it collected. The bank account is outside this app.</p>
+    <button type="button" id="collectionCancel" class="btn ghost block">Cancel</button>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="export-template.js"></script>
+<script src="report-layout.js"></script>
+<script src="pdf-lib.min.js"></script>
+<script src="report-pdf.js"></script>
+<script src="xlsx.mini.js"></script>
+<script src="vendor-firebase-app-compat.js"></script>
+<script src="vendor-firebase-auth-compat.js"></script>
+<script src="vendor-firebase-firestore-compat.js"></script>
+<script src="vendor-firebase-functions-compat.js"></script>
+<script src="wallet-ledger.js"></script>
+<script src="google-sheets-export.js"></script>
+<script src="google-sheets-report.js"></script>
+<script src="cloud-sync.js"></script>
+<script src="migration.js"></script>
+<script src="app.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>
