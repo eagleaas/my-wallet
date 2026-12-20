@@ -330,3 +330,17 @@ textarea{font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;min-he
 .convenience-tag{margin-top:4px}
 .family-code{font-size:26px;letter-spacing:4px;font-weight:800;user-select:all;text-align:center}
 textarea{width:100%;min-height:112px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font-size:13px}
+
+
+/* ---- Import from Excel / CSV ---- */
+.import-rules{margin:10px 0 14px;padding-left:18px;font-size:13px;line-height:1.6;opacity:.92}
+.import-rules li{margin:3px 0}
+.import-file{width:100%;padding:12px;border:1px dashed currentColor;border-radius:12px;
+  background:transparent;color:inherit;font-size:14px;opacity:.9}
+.import-problems{margin:10px 0;padding:12px 14px;border-radius:12px;
+  background:rgba(255,176,32,.14);border:1px solid rgba(255,176,32,.45);font-size:13px}
+.import-problems.bad{background:rgba(220,60,60,.14);border-color:rgba(220,60,60,.5)}
+.import-problems .ip-title{font-weight:700;margin-bottom:6px}
+.import-problems ul{margin:0;padding-left:18px;line-height:1.55}
+.import-problems .ip-more{opacity:.7;font-style:italic}
+.import-error{color:#d33;font-weight:600}

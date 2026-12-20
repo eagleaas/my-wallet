@@ -35,7 +35,8 @@
   var SCREEN_TITLES = {
     left: "Money Left", home: "Home Pocket", visa: "VISA", visaSettings: "VISA limit & installments",
     budget: "Add Money & Allocation", others: "Paid for Others", cashin: "Cash-in",
-    categories: "Categories", entries: "All Entries", sheets: "Export to Google Sheets / Drive", sync: "Firebase Sync", setup: "Users"
+    categories: "Categories", entries: "All Entries", sheets: "Export to Google Sheets / Drive", sync: "Firebase Sync", setup: "Users",
+    import: "Import from Excel"
   };
 
   /* ======================= 2. STATE + PERSISTENCE ======================== */
@@ -488,7 +489,7 @@
     ({
       left: screenLeft, budget: screenBudget, others: screenOthers,
       cashin: screenCashin, visa: screenVisa, visaSettings: screenVisaSettings, categories: screenCategories,
-      entries: screenEntries, sheets: screenGoogleSheets, sync: screenSync
+      entries: screenEntries, sheets: screenGoogleSheets, sync: screenSync, import: screenImport
     }[currentScreen] || screenLeft)(main, c);
   }
 
@@ -1512,6 +1513,239 @@
       render();
       toast(msg);
     }
+  }
+
+  /* ======================= 8b. IMPORT FROM A SPREADSHEET ================= */
+
+  /* Nothing is written until "Add to <month>" is pressed: the file is parsed
+     into a plain preview first, so a wrong column or a stray row is caught
+     before it reaches the wallet. The preview is tied to the month it was
+     read for — switching months throws it away rather than silently filing
+     the rows somewhere else. */
+  var importPreview = null;
+
+  function importCtx() {
+    return { pockets: POCKETS(), categories: state.categories.slice(), month: state.month };
+  }
+
+  function downloadImportTemplate() {
+    try {
+      var ctx = importCtx();
+      var u8 = MiniXLSX.build([
+        { name: "Entries", rows: WalletImport.templateRows(ctx) },
+        { name: "How to fill it", rows: WalletImport.helpRows(ctx) }
+      ]);
+      saveFile("MA7FAZTY-import-template.xlsx", u8,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", u8ToBase64(u8));
+    } catch (e) { toast("Template error: " + (e && e.message || e)); }
+  }
+
+  function readImportFile(file) {
+    if (!file) return;
+    var month = state.month;
+    importPreview = { month: month, fileName: file.name, loading: true, result: null, error: "" };
+    render();
+    WalletImport.parseFile(file).then(function (rows) {
+      return WalletImport.mapRows(rows, { pockets: POCKETS(), categories: state.categories.slice(), month: month });
+    }).then(function (result) {
+      if (!importPreview || importPreview.month !== month) return;   // month changed mid-read
+      importPreview.loading = false;
+      importPreview.result = result;
+      render();
+    }).catch(function (e) {
+      if (!importPreview || importPreview.month !== month) return;
+      importPreview.loading = false;
+      importPreview.error = (e && e.message) || String(e);
+      render();
+    });
+  }
+
+  function applyImport() {
+    var pv = importPreview;
+    if (!pv || !pv.result || pv.month !== state.month) { toast("Choose the file again"); return; }
+    var items = pv.result.items;
+    if (!items.length) { toast("Nothing to add"); return; }
+
+    var now = Date.now(), md = monthData(), month = state.month;
+    var undo = { expenses: [], deposits: [], moves: [], refunds: [] };
+    var count = { expense: 0, money: 0, refund: 0, moved: 0 };
+
+    /* The category list is never touched by an import: a row whose category
+       the wallet does not know was already filed under Home by mapRows, with
+       the name kept at the front of its note. */
+
+    items.forEach(function (it) {
+      var amount = Math.abs(it.cents) / 100;
+      if (it.movedFrom) count.moved++;
+      if (it.kind === "expense") {
+        var e = {
+          id: uid(), amount: amount, category: it.category, pocket: it.pocket, payer: it.pocket,
+          method: it.method, date: it.date, note: it.note, forOther: false, otherName: "",
+          collected: false, updatedAt: now
+        };
+        md.expenses.push(e); undo.expenses.push(e.id); count.expense++;
+      } else if (it.kind === "visa-refund") {
+        var label = [it.category, it.note].filter(Boolean).join(" · ") || "Imported refund";
+        var r = { id: uid(), amount: -amount, month: month, note: label, updatedAt: now };
+        state.visaRefunds.push(r); state.visaDataUpdatedAt = now;
+        undo.refunds.push(r.id); count.refund++;
+      } else {
+        var d = {
+          id: uid(), amount: amount, source: it.category || "Imported",
+          date: it.date, note: it.note, updatedAt: now
+        };
+        md.deposits.push(d); undo.deposits.push(d.id);
+        var mv = { id: uid(), pocket: it.pocket, centDelta: Math.abs(it.cents), updatedAt: now };
+        md.allocationMoves.push(mv); undo.moves.push(mv.id);
+        count.money++;
+      }
+    });
+
+    importPreview = null;
+
+    var parts = [];
+    if (count.expense) parts.push(count.expense + " expense" + (count.expense === 1 ? "" : "s"));
+    if (count.money) parts.push(count.money + " money-in");
+    if (count.refund) parts.push(count.refund + " VISA refund" + (count.refund === 1 ? "" : "s"));
+    if (count.moved) parts.push(count.moved + " filed under Home");
+
+    currentScreen = "entries";
+    commit("Imported " + parts.join(" · "), function () { undoImport(month, undo); });
+  }
+
+  /* Undo must leave tombstones: save() has already queued these records for
+     Firebase, so simply dropping them here would let the other phone send
+     them straight back. */
+  function undoImport(month, undo) {
+    var md = state.data[month];
+    if (md) {
+      md.expenses = md.expenses.filter(function (x) {
+        if (undo.expenses.indexOf(x.id) < 0) return true;
+        tombstone(x.id, "expense", month); return false;
+      });
+      md.deposits = md.deposits.filter(function (x) {
+        if (undo.deposits.indexOf(x.id) < 0) return true;
+        tombstone(x.id, "deposit", month); return false;
+      });
+      md.allocationMoves = (md.allocationMoves || []).filter(function (x) {
+        if (undo.moves.indexOf(x.id) < 0) return true;
+        tombstone(x.id, "allocmove", month); return false;
+      });
+    }
+    if (undo.refunds.length) {
+      state.visaRefunds = state.visaRefunds.filter(function (x) { return undo.refunds.indexOf(x.id) < 0; });
+      state.visaDataUpdatedAt = Date.now();
+    }
+    commit("Import undone");
+  }
+
+  function problemList(title, messages, cls) {
+    var box = h("div", { cls: "import-problems" + (cls ? " " + cls : "") });
+    box.appendChild(h("div", { cls: "ip-title", text: title }));
+    var ul = h("ul");
+    messages.slice(0, 12).forEach(function (m) { ul.appendChild(h("li", { text: m })); });
+    if (messages.length > 12) ul.appendChild(h("li", { cls: "ip-more", text: "…and " + (messages.length - 12) + " more" }));
+    box.appendChild(ul);
+    return box;
+  }
+
+  function screenImport(main) {
+    var monthLabel = monthName(state.month);
+
+    var how = card("Import into " + monthLabel, "accent");
+    how.appendChild(h("p", { text: "Pick an .xlsx or .csv file. Every row is added to " + monthLabel + ", whatever the dates inside the file say." }));
+    how.appendChild(h("p", { cls: "hint", text: "Columns: Date · Amount · Category · Pocket · Method · Note. Arabic headers are understood too." }));
+    var rules = h("ul", { cls: "import-rules" });
+    [
+      "A positive amount is an expense — the same as typing it into Add Expense.",
+      "A negative amount on VISA is a refund or cashback: it frees that much of your VISA limit.",
+      "A negative amount on Cash or INSTAPAY is money coming in: it is added to the budget and to that pocket.",
+      "A category that is not already in your list is filed under Home, and the name you wrote is kept in the note. Your category list is never changed.",
+      "Pockets: " + POCKETS().join(" · ")
+    ].forEach(function (t) { rules.appendChild(h("li", { text: t })); });
+    how.appendChild(rules);
+    how.appendChild(btn("Download the blank template (.xlsx)", "soft block", downloadImportTemplate));
+    main.appendChild(how);
+
+    var pick = card("Choose the file");
+    var input = h("input", {
+      cls: "import-file",
+      attr: {
+        type: "file", id: "importFile",
+        accept: ".xlsx,.csv,.txt,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      },
+      on: { change: function (ev) { readImportFile(ev.target.files && ev.target.files[0]); } }
+    });
+    pick.appendChild(input);
+    pick.appendChild(h("p", { cls: "hint", text: "Nothing is saved until you press the green button below." }));
+    main.appendChild(pick);
+
+    var pv = importPreview;
+    if (!pv || pv.month !== state.month) return;
+
+    if (pv.loading) { main.appendChild(emptyBox("Reading " + pv.fileName + "…")); return; }
+
+    if (pv.error) {
+      var bad = card("Could not read " + pv.fileName);
+      bad.appendChild(h("p", { cls: "import-error", text: pv.error }));
+      bad.appendChild(btn("Clear", "ghost block", function () { importPreview = null; render(); }));
+      main.appendChild(bad);
+      return;
+    }
+
+    var r = pv.result;
+    var sum = card("Found in " + pv.fileName);
+    var tally = { expense: 0, money: 0, refund: 0, cents: 0, inCents: 0, refundCents: 0 };
+    r.items.forEach(function (it) {
+      if (it.kind === "expense") { tally.expense++; tally.cents += it.cents; }
+      else if (it.kind === "money-in") { tally.money++; tally.inCents += -it.cents; }
+      else { tally.refund++; tally.refundCents += -it.cents; }
+    });
+    rows(sum, [
+      ["Expenses", tally.expense + " · " + fmt(tally.cents / 100)],
+      tally.money ? ["Money in", tally.money + " · " + fmt(tally.inCents / 100)] : null,
+      tally.refund ? ["VISA refunds", tally.refund + " · " + fmt(tally.refundCents / 100)] : null,
+      ["Goes into", monthLabel]
+    ]);
+    if (r.movedCategories.length) {
+      sum.appendChild(h("p", { cls: "hint", text:
+        "Not in your category list, so these go under Home with the name kept in the note: " +
+        r.movedCategories.join(", ") }));
+    }
+    main.appendChild(sum);
+
+    if (r.errors.length) {
+      main.appendChild(problemList(
+        r.errors.length + " row" + (r.errors.length === 1 ? "" : "s") + " will be SKIPPED",
+        r.errors.map(function (e) { return e.line ? "Line " + e.line + ": " + e.message : e.message; }),
+        "bad"));
+    }
+    if (r.warnings.length) {
+      main.appendChild(problemList("Worth a look", r.warnings));
+    }
+
+    if (r.items.length) {
+      main.appendChild(secTitle("Preview", r.items.length + " row" + (r.items.length === 1 ? "" : "s")));
+      r.items.slice(0, 60).forEach(function (it) {
+        var tag = it.kind === "expense" ? "" : it.kind === "money-in" ? " · money in" : " · VISA refund";
+        var title = h("div", { cls: "li-cat" });
+        title.appendChild(document.createTextNode((it.category || "Money in") + tag));
+        title.appendChild(methodTag(it.method));
+        if (it.movedFrom) title.appendChild(h("span", { cls: "tagm convenience-tag", text: "was " + it.movedFrom }));
+        main.appendChild(h("div", { cls: "list-item" },
+          h("div", { cls: "li-main" }, title,
+            h("div", { cls: "li-meta", text: [it.date, it.pocket, it.note].filter(Boolean).join(" · ") })),
+          h("div", { cls: "li-right" },
+            h("div", { cls: "li-amt", text: fmt(Math.abs(it.cents) / 100) }))));
+      });
+      if (r.items.length > 60) main.appendChild(emptyBox("…and " + (r.items.length - 60) + " more rows"));
+
+      main.appendChild(btn("Add " + r.items.length + " row" + (r.items.length === 1 ? "" : "s") + " to " + monthLabel,
+        "primary block", applyImport));
+    } else {
+      main.appendChild(emptyBox("No usable rows in this file."));
+    }
+    main.appendChild(btn("Cancel", "ghost block", function () { importPreview = null; render(); }));
   }
 
   /* ======================= 9. EXPORT ===================================== */
