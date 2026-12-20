@@ -1,6 +1,6 @@
 (function (root) {
  'use strict';
- var app,auth,db,functions,unsub,authUnsub,familyId='',queue={},remote=[],known=new Map(),writing=false,retryTimer,connectTimer;
+ var app,auth,db,functions,unsub,authUnsub,familyId='',queue={},remote=[],known=new Map(),writing=false,retryTimer,connectTimer,failures=0;
  var callbacks={},loaded=false,generation=0,status={user:null,familyId:'',error:'',pending:0,online:false,ready:false,phase:'',recordCount:0,projectId:''};
  function deadline(promise,label) {
   return new Promise(function(resolve,reject){var timer=setTimeout(function(){reject(new Error(label+' timed out. Try another network, then tap Retry wallet connection.'));},20000);
@@ -117,9 +117,19 @@
     remote=root.WalletLedger.merge(remote,written);
     written.forEach(function(r){known.set(r.id,root.WalletLedger.canonical(r));});
     chunk.forEach(function(r,i){if(queue[r.id] && root.WalletLedger.canonical(queue[r.id])===sigs[i])delete queue[r.id];});
-    persist();status.error='';emit();notify();
+    persist();status.error='';failures=0;emit();notify();
    }
-  }catch(e){status.error=e.message;notify();if(gen===generation)retryTimer=setTimeout(flush,5000);}
+  }catch(e){
+   status.error=e.message;notify();
+   if(gen===generation){
+    // Waiting cannot fix a quota or a rules failure, so retrying fast only
+    // deepens it. Everything else gets a doubling delay, capped at 5 minutes.
+    var why=((e && e.code) || '')+' '+((e && e.message) || '');
+    var hard=/resource.?exhausted|quota|permission.?denied|unauthenticated/i.test(why);
+    failures++;
+    retryTimer=setTimeout(flush,hard?900000:Math.min(300000,5000*Math.pow(2,failures-1)));
+   }
+  }
   finally{writing=false;notify();if(gen!==generation && Object.keys(queue).length)retryTimer=setTimeout(flush,60);}
  }
  async function login(email,password,create) {
