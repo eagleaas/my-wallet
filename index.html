@@ -95,6 +95,13 @@
     <form id="expenseForm">
       <input type="hidden" id="exId" />
 
+      <div class="voice-bar" id="exVoiceBar">
+        <button type="button" class="voice-btn" id="exVoiceBtn" aria-label="Say the expense out loud">
+          <span class="voice-mic" aria-hidden="true">&#127908;</span><span id="exVoiceLabel">Say it</span>
+        </button>
+        <div class="voice-heard hidden" id="exVoiceHeard" aria-live="polite"></div>
+      </div>
+
       <label class="amount-input">Amount
         <input type="number" id="exAmount" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required />
       </label>
@@ -196,6 +203,8 @@
 <script src="google-sheets-report.js"></script>
 <script src="cloud-sync.js"></script>
 <script src="import-sheet.js"></script>
+<script src="voice-parse.js"></script>
+<script src="voice-speech.js"></script>
 <script src="migration.js"></script>
 <script src="app.js"></script>
 <script src="boot.js"></script>

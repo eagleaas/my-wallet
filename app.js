@@ -1426,6 +1426,7 @@
     $("exOtherNameWrap").classList.toggle("hidden", !forceForOther);
     $("expenseModalTitle").textContent = forceForOther ? "Payment for someone" : "Add Expense";
     $("exSaveAdd").classList.remove("hidden");
+    voiceReset();
 
     buildPocketSeg();
     segSet("exPocketSeg", "exPocket", presetPocket || pocketForScreen(currentScreen) || POCKETS()[0], updatePayerInfo);
@@ -1746,6 +1747,143 @@
       main.appendChild(emptyBox("No usable rows in this file."));
     }
     main.appendChild(btn("Cancel", "ghost block", function () { importPreview = null; render(); }));
+  }
+
+  /* ======================= 8b. SPOKEN ENTRY ============================== */
+
+  /* The mic fills the form and stops. It never saves: a misheard word should
+     cost a glance, not a wrong record. */
+
+  var voiceBusy = false;
+
+  function voiceCtx() {
+    return {
+      categories: orderedCategories(),
+      pockets: POCKETS(),
+      today: today(),
+      month: state.month
+    };
+  }
+
+  function voiceSay(html, kind) {
+    var box = $("exVoiceHeard");
+    if (!box) return;
+    box.className = "voice-heard" + (kind ? " voice-" + kind : "");
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+  }
+
+  function voiceEsc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function voiceLang() {
+    /* Arabic is what is spoken at home; the categories themselves are mixed,
+       and the recogniser copes with English words inside an Arabic sentence. */
+    return (state.voiceLang || "ar-EG");
+  }
+
+  /** Put what was understood into the form. Returns a short report for the user. */
+  function voiceFill(p) {
+    var filled = [], asks = [];
+
+    /* The sentence describes the whole expense, so the fields it owns start
+       empty each time. Otherwise speaking twice without closing the sheet
+       leaves the previous amount sitting under a "Still needed: Amount"
+       warning — and one tap on Save would file it. The date goes back to today
+       for the same reason: "yesterday" in one sentence must not quietly carry
+       into the next one. */
+    $("exAmount").value = "";
+    $("exNote").value = "";
+    $("exDate").value = today();
+
+    if (p.amount != null) { $("exAmount").value = p.amount; filled.push(fmt(p.amount)); }
+    else asks.push("Amount");
+
+    if (p.method) { segSet("exMethodSeg", "exMethod", p.method, methodHint); filled.push(p.method); }
+
+    if (p.pocket && POCKETS().indexOf(p.pocket) >= 0) {
+      segSet("exPocketSeg", "exPocket", p.pocket, updatePayerInfo);
+      filled.push(p.pocket);
+    }
+
+    if (p.category) { fillCategoryChips(p.category); filled.push(p.category); }
+    else asks.push("Category");
+
+    if (p.date) { $("exDate").value = p.date; filled.push(p.date); }
+    if (p.note) { $("exNote").value = p.note; filled.push("\u201c" + p.note + "\u201d"); }
+
+    /* Anything beyond amount/method/category lives under "More" — open it so
+       the user can see what was written there rather than discovering it later. */
+    if (p.date || p.note) setMore(true);
+
+    return { filled: filled, asks: asks };
+  }
+
+  async function voiceListen() {
+    if (voiceBusy) { WalletSpeech.stop(); return; }
+
+    var btn = $("exVoiceBtn");
+    if (!WalletSpeech.engine()) {
+      voiceSay(voiceEsc("This device cannot listen — type the expense instead."), "bad");
+      return;
+    }
+
+    voiceBusy = true;
+    btn.classList.add("listening");
+    btn.setAttribute("aria-busy", "true");
+    $("exVoiceLabel").textContent = "Listening… tap to stop";
+    voiceSay(voiceEsc("Say it — e.g. بقالة بمية وخمسين كاش"), "hint");
+
+    try {
+      var text = await WalletSpeech.listen({
+        lang: voiceLang(),
+        onPartial: function (t) { voiceSay("<i>" + voiceEsc(t) + "</i>", "hint"); }
+      });
+
+      var p = WalletVoice.parse(text, voiceCtx());
+      var r = voiceFill(p);
+
+      var html = "<b>" + voiceEsc(text) + "</b>";
+      if (r.filled.length) html += "<br><span class='voice-got'>" + voiceEsc(r.filled.join(" · ")) + "</span>";
+      if (r.asks.length) {
+        html += "<br><span class='voice-ask'>" +
+                voiceEsc("Still needed: " + r.asks.join(", ")) + "</span>";
+      }
+      voiceSay(html, r.asks.length ? "part" : "good");
+
+    } catch (err) {
+      voiceSay(voiceEsc(err && err.message ? err.message : String(err)), "bad");
+    } finally {
+      voiceBusy = false;
+      btn.classList.remove("listening");
+      btn.removeAttribute("aria-busy");
+      $("exVoiceLabel").textContent = "Say it";
+    }
+  }
+
+  function wireVoice() {
+    var bar = $("exVoiceBar"), btn = $("exVoiceBtn");
+    if (!bar || !btn) return;
+    /* Hide the whole bar where the device has no recogniser, rather than
+       offering a button that can only fail. */
+    if (!window.WalletSpeech || !window.WalletVoice || !WalletSpeech.engine()) {
+      bar.classList.add("hidden");
+      return;
+    }
+    btn.onclick = voiceListen;
+  }
+
+  function voiceReset() {
+    var box = $("exVoiceHeard");
+    if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
+    if (voiceBusy) { try { WalletSpeech.stop(); } catch (e) {} voiceBusy = false; }
+    var btn = $("exVoiceBtn");
+    if (btn) { btn.classList.remove("listening"); }
+    var lab = $("exVoiceLabel");
+    if (lab) lab.textContent = "Say it";
   }
 
   /* ======================= 9. EXPORT ===================================== */
@@ -2189,6 +2327,7 @@
   $("exMoreToggle").onclick = function () { setMore($("exMoreWrap").classList.contains("hidden")); };
   wireSeg("exPocketSeg", "exPocket", updatePayerInfo);
   wireSeg("exMethodSeg", "exMethod", methodHint);
+  wireVoice();
   $("exCatSearch").oninput = function () { renderCategoryChips(null, this.value); };
   $("exCatSearch").onkeydown = function (ev) {
     if (ev.key === "Enter") {

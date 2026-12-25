@@ -332,6 +332,28 @@ textarea{font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;min-he
 textarea{width:100%;min-height:112px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font-size:13px}
 
 
+/* ---- Spoken entry (2.9) ---- */
+.voice-bar{margin:0 0 12px}
+.voice-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+  padding:12px;border:1px dashed currentColor;border-radius:12px;background:transparent;
+  color:inherit;font-size:15px;font-weight:600;opacity:.92;cursor:pointer}
+.voice-btn:active{transform:scale(.99)}
+.voice-mic{font-size:19px;line-height:1}
+.voice-btn.listening{border-style:solid;opacity:1;
+  background:rgba(220,60,60,.12);border-color:rgba(220,60,60,.65)}
+.voice-btn.listening .voice-mic{animation:voicePulse 1s ease-in-out infinite}
+@keyframes voicePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){.voice-btn.listening .voice-mic{animation:none}}
+.voice-heard{margin-top:8px;padding:10px 12px;border-radius:11px;font-size:13px;line-height:1.6;
+  background:rgba(127,127,127,.12)}
+.voice-heard.voice-hint{opacity:.75;font-style:italic}
+.voice-heard.voice-good{background:rgba(40,170,90,.15);border:1px solid rgba(40,170,90,.4)}
+.voice-heard.voice-part{background:rgba(255,176,32,.15);border:1px solid rgba(255,176,32,.45)}
+.voice-heard.voice-bad{background:rgba(220,60,60,.14);border:1px solid rgba(220,60,60,.5)}
+.voice-got{opacity:.9}
+.voice-ask{font-weight:700}
+
+
 /* ---- Import from Excel / CSV ---- */
 .import-rules{margin:10px 0 14px;padding-left:18px;font-size:13px;line-height:1.6;opacity:.92}
 .import-rules li{margin:3px 0}

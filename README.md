@@ -80,6 +80,41 @@ the green button. The toast that follows offers **Undo**.
 
 ---
 
+## Saying an expense
+
+Open **+ (Add Expense)** and press **Say it**, then speak one sentence. The
+screen fills the form and stops there — nothing is saved until you press Save,
+so a misheard word costs a glance, not a record.
+
+Sentences it reads, in Arabic or English:
+
+| Said | Understood |
+|---|---|
+| `grocery 150 cash` | Grocery · 150 · Cash |
+| `بقالة بمية وخمسين كاش` | Grocery · 150 · Cash |
+| `هدوم بـ ٦٠٠ فيزا ل...` | Shopping · 600 · Visa · that person's pocket |
+| `مواصلات بعشرين امبارح` | Transport · 20 · yesterday |
+
+- **Amounts** in digits or in words, Arabic or English, including Arabic-Indic
+  digits and compounds such as "الف وتلتمية وخمسة وعشرين".
+- **Categories** are matched against your own list, whatever language they are
+  written in, plus everyday words that lead to one of them.
+- **Methods** Visa, Cash, INSTAPAY. **Pockets** by name, even when the name is
+  stored in Latin letters and spoken in Arabic. **Dates** today, yesterday,
+  the day before, or a day number.
+- **It never adds a category.** A word that is not in your list leaves the
+  category empty and says so, the same rule the spreadsheet import follows.
+- Anything it could not read it reports as still needed, and clears that field
+  rather than leaving an older value under the warning.
+
+Each sentence describes one whole expense, so the amount, note and date start
+fresh every time you speak.
+
+The button is hidden on a device with no speech recognition, and in browsers
+that do not support it.
+
+---
+
 ## Privacy
 
 - **Nothing personal is in this repository.** The Firebase config, the account
@@ -87,6 +122,11 @@ the green button. The toast that follows offers **Undo**.
   are only the program. Opening the address shows an empty wallet.
 - **The repository is public** because GitHub Pages is free only for public
   repositories. That exposes the code, never the data.
+- **Speaking an expense** sends the audio to the browser's own speech service
+  to be turned into text, the way dictation works everywhere else on the
+  device. Only the words come back. Reading those words into amount, category,
+  method, pocket and date happens here, on the device, with no key and no
+  request of its own — so the figures themselves are never sent anywhere.
 - Deleting data on one device carries to the others, the same merge rules the
   two phones already use between themselves: the later change wins, and a
   deletion beats an edit made at the same moment.
