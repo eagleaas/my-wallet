@@ -75,22 +75,22 @@
     if (!(await ready())) throw new Error("Microphone permission was not given.");
     current = { native: true };
     try {
-      if (SR.addListener && opts.onPartial) {
-        var sub = await SR.addListener("partialResults", function (d) {
-          var m = d && d.matches && d.matches[0];
-          if (m) opts.onPartial(m);
-        });
-        current.sub = sub;
-      }
+      /* partialResults MUST stay false here. With it on, this plugin's start()
+         resolves straight away and empty, and every result — the final one
+         included — is delivered only as an event. Awaiting start() would then
+         always see nothing and report "Nothing was heard". With it off, the
+         final matches come back on the promise and an error rejects it.
+         The web engine below still streams a live transcript; Android trades
+         that for a result that actually arrives. */
       var res = await SR.start({
         language: lang, maxResults: 5,
-        partialResults: !!opts.onPartial, popup: false, prompt: ""
+        partialResults: false, popup: false, prompt: ""
       });
+      if (res && res.status === "error") throw new Error(res.message || "Could not listen.");
       var text = (res && res.matches && res.matches[0]) || "";
       if (!text) throw new Error("Nothing was heard — try again.");
       return text;
     } finally {
-      if (current && current.sub && current.sub.remove) { try { current.sub.remove(); } catch (x) {} }
       current = null;
     }
   }
@@ -145,7 +145,11 @@
 
   function listening() { return !!current; }
 
-  var api = { engine: engine, ready: ready, listen: listen, stop: stop, listening: listening };
+  /** True where the engine streams words as they are spoken. */
+  function streams() { return engine() === "web"; }
+
+  var api = { engine: engine, ready: ready, listen: listen, stop: stop,
+              listening: listening, streams: streams };
   root.WalletSpeech = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

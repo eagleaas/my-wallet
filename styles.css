@@ -339,6 +339,7 @@ textarea{width:100%;min-height:112px;border:1px solid var(--line);border-radius:
   color:inherit;font-size:15px;font-weight:600;opacity:.92;cursor:pointer}
 .voice-btn:active{transform:scale(.99)}
 .voice-mic{font-size:19px;line-height:1}
+.voice-btn.voice-off{opacity:.45;cursor:default}
 .voice-btn.listening{border-style:solid;opacity:1;
   background:rgba(220,60,60,.12);border-color:rgba(220,60,60,.65)}
 .voice-btn.listening .voice-mic{animation:voicePulse 1s ease-in-out infinite}

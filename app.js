@@ -1867,16 +1867,28 @@
   function wireVoice() {
     var bar = $("exVoiceBar"), btn = $("exVoiceBtn");
     if (!bar || !btn) return;
-    /* Hide the whole bar where the device has no recogniser, rather than
-       offering a button that can only fail. */
+
+    /* A device with no recogniser gets a disabled button that says so, not a
+       missing one. Hiding it silently leaves "nothing happened" as the only
+       symptom, which is impossible to report and impossible to diagnose. */
     if (!window.WalletSpeech || !window.WalletVoice || !WalletSpeech.engine()) {
-      bar.classList.add("hidden");
+      btn.disabled = true;
+      btn.classList.add("voice-off");
+      $("exVoiceLabel").textContent = "Voice not available here";
+      voiceSay("This device has no speech recognition, so the expense has to be " +
+               "typed. On Android this needs Google&#39;s speech service installed " +
+               "and enabled.", "hint");
       return;
     }
+
+    btn.disabled = false;
+    btn.classList.remove("voice-off");
     btn.onclick = voiceListen;
   }
 
   function voiceReset() {
+    var btn0 = $("exVoiceBtn");
+    if (btn0 && btn0.disabled) return;          // keep the "not available" note
     var box = $("exVoiceHeard");
     if (box) { box.classList.add("hidden"); box.innerHTML = ""; }
     if (voiceBusy) { try { WalletSpeech.stop(); } catch (e) {} voiceBusy = false; }
